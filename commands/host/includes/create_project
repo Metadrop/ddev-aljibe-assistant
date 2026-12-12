@@ -325,6 +325,7 @@ aljibe_extensions_setup() {
         if [[ "$installed_addons" == *"\"Name\":\"${addon_name}\""* ]]; then
           echo "Removing $current"
           ddev add-on remove "$addon_name"
+          break
         fi
       done
     fi
