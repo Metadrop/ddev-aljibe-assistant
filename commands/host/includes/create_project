@@ -307,7 +307,7 @@ aljibe_extensions_setup() {
   # Aljibe installs most extensions by default, so deselected ones must be
   # removed. Use the JSON output: the table truncates repositories, and they
   # may be recorded with a different case or as a local path. Match the exact
-  # add-on name, which is the repository name without the "ddev-" prefix.
+  # add-on name, which is the repository name with or without the "ddev-" prefix.
   local installed_addons
   installed_addons=$(ddev add-on list --installed -j 2>/dev/null)
 
@@ -318,14 +318,15 @@ aljibe_extensions_setup() {
       echo "Installing $current"
       ddev add-on get "$current"
     else
-      local addon_name
-      addon_name=$(basename "$current")
-      addon_name=${addon_name#ddev-}
+      local repository_name addon_name
+      repository_name=$(basename "$current")
 
-      if [[ "$installed_addons" == *"\"Name\":\"${addon_name}\""* ]]; then
-        echo "Removing $current"
-        ddev add-on remove "$addon_name"
-      fi
+      for addon_name in "${repository_name#ddev-}" "$repository_name"; do
+        if [[ "$installed_addons" == *"\"Name\":\"${addon_name}\""* ]]; then
+          echo "Removing $current"
+          ddev add-on remove "$addon_name"
+        fi
+      done
     fi
   done
 }

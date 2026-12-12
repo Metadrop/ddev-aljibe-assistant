@@ -318,3 +318,11 @@ add-on remove unlighthouse"
   run grep -c "ddev-playwright" "${DDEV_CALLS_LOG}"
   assert_output "0"
 }
+
+@test "deselected Playwright add-on is removed by its full repository name" {
+  INSTALLED_ADDONS="ddev-playwright" run_extensions_setup NONE
+  assert_success
+
+  run grep "^add-on remove" "${DDEV_CALLS_LOG}"
+  assert_output "add-on remove ddev-playwright"
+}
