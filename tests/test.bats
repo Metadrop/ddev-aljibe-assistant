@@ -111,9 +111,9 @@ check_extensions_installed() {
 
   for extension in "${extensions_list[@]}"; do
     # We grep using "│ " to filter the ADD-ON first column and to avoid partial
-    # matches.
+    # matches. Some add-on names keep the "ddev-" prefix (ddev-playwright).
     echo "# Checking if extension $extension is installed (${extension//ddev-/})" >&3
-    run bats_pipe ddev add-on list --installed \| grep "│ ${extension//ddev-/} " -c
+    run bats_pipe ddev add-on list --installed \| grep -cE "│ (ddev-)?${extension//ddev-/} "
     assert_output "1"
   done
 }
@@ -125,7 +125,7 @@ check_extensions_installed() {
 check_extensions_not_installed() {
   local extension
   for extension in "$@"; do
-    run bats_pipe ddev add-on list --installed \| grep -c "│ ${extension//ddev-/} "
+    run bats_pipe ddev add-on list --installed \| grep -cE "│ (ddev-)?${extension//ddev-/} "
     assert_output "0"
   done
 }
@@ -171,6 +171,7 @@ check_drupal_version() {
   check_drupal_version 11
   check_git_is_initialised
   check_phpunit_output_directory 11
+  check_extensions_installed playwright
 }
 
 @test "interactive mode with all defaults" {
@@ -239,7 +240,7 @@ check_drupal_version() {
 
   check_drupal_version 11
   check_git_is_initialised
-  check_extensions_not_installed adminer mkdocs selenium backstopjs pa11y unlighthouse newman yellowlabtools
+  check_extensions_not_installed adminer mkdocs selenium backstopjs pa11y unlighthouse newman yellowlabtools playwright
 }
 
 @test "auto mode with selected add-ons" {
@@ -252,7 +253,7 @@ check_drupal_version() {
   check_drupal_version 11
   check_git_is_initialised
   check_extensions_installed backstopjs adminer
-  check_extensions_not_installed mkdocs selenium pa11y unlighthouse newman yellowlabtools
+  check_extensions_not_installed mkdocs selenium pa11y unlighthouse newman yellowlabtools playwright
 }
 
 
