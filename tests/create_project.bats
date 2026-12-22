@@ -293,3 +293,36 @@ add-on remove unlighthouse"
   run grep -c "^add-on remove" "${DDEV_CALLS_LOG}"
   assert_output "0"
 }
+
+@test "Playwright add-on is installed when selected" {
+  run_extensions_setup "Lullabot/ddev-playwright"
+  assert_success
+  refute_output --partial "Warning"
+
+  run grep "^add-on get" "${DDEV_CALLS_LOG}"
+  assert_output "add-on get Lullabot/ddev-playwright"
+}
+
+@test "Playwright add-on is preselected" {
+  run_extensions_setup ""
+  assert_success
+
+  run grep -c "^add-on get Lullabot/ddev-playwright$" "${DDEV_CALLS_LOG}"
+  assert_output "1"
+}
+
+@test "Playwright add-on is not installed when it is not selected" {
+  run_extensions_setup "ddev/ddev-adminer"
+  assert_success
+
+  run grep -c "ddev-playwright" "${DDEV_CALLS_LOG}"
+  assert_output "0"
+}
+
+@test "deselected Playwright add-on is removed by its full repository name" {
+  INSTALLED_ADDONS="ddev-playwright" run_extensions_setup NONE
+  assert_success
+
+  run grep "^add-on remove" "${DDEV_CALLS_LOG}"
+  assert_output "add-on remove ddev-playwright"
+}
