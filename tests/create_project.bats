@@ -326,3 +326,67 @@ add-on remove unlighthouse"
   run grep "^add-on remove" "${DDEV_CALLS_LOG}"
   assert_output "add-on remove ddev-playwright"
 }
+
+# Puts a ddev stub that logs calls first in PATH and creates an empty project.
+playwright_project() {
+  local stub_dir="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${stub_dir}"
+  export DDEV_CALLS_LOG="${BATS_TEST_TMPDIR}/ddev-calls.log"
+  : > "${DDEV_CALLS_LOG}"
+  printf '#!/bin/bash\necho "$*" >> "${DDEV_CALLS_LOG}"\n' > "${stub_dir}/ddev"
+  chmod +x "${stub_dir}/ddev"
+  export PATH="${stub_dir}:${PATH}"
+
+  export DDEV_APPROOT="${BATS_TEST_TMPDIR}/project"
+  mkdir -p "${DDEV_APPROOT}/.ddev/commands/host"
+}
+
+# Selects the given extensions and runs a Playwright step.
+#
+# $1: --extensions value.
+# $2: step function.
+run_playwright_step() {
+  # shellcheck disable=SC2016
+  run bash -c '
+    set -e
+    source "${INCLUDES_DIR}/create_project"
+    PROVIDED_ALJIBE_EXTENSIONS="$1"
+    aljibe_extensions_setup >/dev/null
+    : > "${DDEV_CALLS_LOG}"
+    "$2"
+  ' _ "$1" "$2"
+}
+
+@test "playwright_setup configures Playwright when selected" {
+  playwright_project
+  touch "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright"
+
+  run_playwright_step Lullabot/ddev-playwright playwright_setup
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "configure-playwright"
+}
+
+@test "playwright_setup does nothing when Playwright is not selected" {
+  playwright_project
+  touch "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright"
+
+  run_playwright_step NONE playwright_setup
+  assert_success
+  assert_output ""
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "playwright_setup skips an Aljibe without configure-playwright" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright playwright_setup
+  assert_success
+  assert_output --partial "has no 'ddev configure-playwright' command"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}

@@ -27,6 +27,7 @@ declare SETUP_GIT_REPO
 declare INSTALL_DRUPAL
 declare INSTALL_PROFILE
 declare INSTALL_ARTISAN_SUBTHEME
+declare PLAYWRIGHT_SELECTED
 
 
 # Exit with an error if an option that needs a value did not get one.
@@ -127,6 +128,7 @@ create_project() {
   ddev_start
   composer_install
   drupal_install
+  playwright_setup
   behat_setup
   backstopjs_setup
   grumphp_setup
@@ -317,6 +319,9 @@ aljibe_extensions_setup() {
     if [ "${result[i]}" == "true" ]; then
       echo "Installing $current"
       ddev add-on get "$current"
+      if [ "$current" == "Lullabot/ddev-playwright" ]; then
+        PLAYWRIGHT_SELECTED=1
+      fi
     else
       local repository_name addon_name
       repository_name=$(basename "$current")
@@ -420,6 +425,23 @@ drupal_install() {
     ddev drush -y si "$INSTALL_PROFILE"
     ddev drush cr
   fi
+}
+
+# Setup Playwright, if selected.
+#
+# Lets the tests run without 'ddev setup'. Older Aljibe versions lack the
+# command, so it is skipped there.
+playwright_setup() {
+  if [ "$PLAYWRIGHT_SELECTED" != "1" ]; then
+    return
+  fi
+
+  if [ ! -f "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright" ]; then
+    echo "Skipping the Playwright settings: this Aljibe version has no 'ddev configure-playwright' command. Update Aljibe and run it."
+    return
+  fi
+
+  ddev configure-playwright
 }
 
 # Create behat directories
