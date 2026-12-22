@@ -448,3 +448,39 @@ BROWSERS_QUESTION="Do you want to install the Playwright browsers now? It rebuil
   run cat "${DDEV_CALLS_LOG}"
   assert_output ""
 }
+
+# Runs drupal_install in auto mode with a ddev stub that logs calls.
+#
+# Arguments are passed to parse_arguments.
+run_drupal_install() {
+  playwright_project
+
+  # shellcheck disable=SC2016
+  run bash -c '
+    set -e
+    source "${INCLUDES_DIR}/create_project"
+    parse_arguments --auto "$@"
+    drupal_install
+  ' _ "$@"
+}
+
+@test "drupal_install sets the login form as home page after installing any profile" {
+  local profile
+  for profile in minimal standard demo_umami; do
+    run_drupal_install --profile "$profile"
+    assert_success
+
+    run cat "${DDEV_CALLS_LOG}"
+    assert_output "drush -y si ${profile}
+drush -y config:set system.site page.front /user/login
+drush cr"
+  done
+}
+
+@test "drupal_install sets no home page when Drupal is not installed" {
+  run_drupal_install --install
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
