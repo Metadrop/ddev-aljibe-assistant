@@ -326,3 +326,170 @@ add-on remove unlighthouse"
   run grep "^add-on remove" "${DDEV_CALLS_LOG}"
   assert_output "add-on remove ddev-playwright"
 }
+
+# Puts a ddev stub that logs calls first in PATH and creates an empty project.
+playwright_project() {
+  local stub_dir="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${stub_dir}"
+  export DDEV_CALLS_LOG="${BATS_TEST_TMPDIR}/ddev-calls.log"
+  : > "${DDEV_CALLS_LOG}"
+  printf '#!/bin/bash\necho "$*" >> "${DDEV_CALLS_LOG}"\n' > "${stub_dir}/ddev"
+  chmod +x "${stub_dir}/ddev"
+  export PATH="${stub_dir}:${PATH}"
+
+  export DDEV_APPROOT="${BATS_TEST_TMPDIR}/project"
+  mkdir -p "${DDEV_APPROOT}/.ddev/commands/host"
+}
+
+# Selects the given extensions and runs a Playwright step.
+#
+# $1: --extensions value.
+# $2: step function.
+# $3: value of AUTO (default 1).
+# $4: value of TESTING_MODE (default 0).
+# Standard input is the answer to the step's question.
+run_playwright_step() {
+  # shellcheck disable=SC2016
+  run bash -c '
+    set -e
+    source "${INCLUDES_DIR}/create_project"
+    PROVIDED_ALJIBE_EXTENSIONS="$1"
+    aljibe_extensions_setup >/dev/null
+    : > "${DDEV_CALLS_LOG}"
+    AUTO="$3"
+    TESTING_MODE="$4"
+    "$2"
+  ' _ "$1" "$2" "${3:-1}" "${4:-0}"
+}
+
+BROWSERS_HINT="To run the Playwright tests, install the browsers with: ddev install-playwright"
+BROWSERS_QUESTION="Do you want to install the Playwright browsers now? It rebuilds the web image and restarts DDEV."
+
+@test "playwright_setup configures Playwright when selected" {
+  playwright_project
+  touch "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright"
+
+  run_playwright_step Lullabot/ddev-playwright playwright_setup
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "configure-playwright"
+}
+
+@test "playwright_setup does nothing when Playwright is not selected" {
+  playwright_project
+  touch "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright"
+
+  run_playwright_step NONE playwright_setup
+  assert_success
+  assert_output ""
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "playwright_setup skips an Aljibe without configure-playwright" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright playwright_setup
+  assert_success
+  assert_output --partial "has no 'ddev configure-playwright' command"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "the Playwright browsers are installed by default" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers 0 <<< ""
+  assert_success
+  assert_output --partial "${BROWSERS_QUESTION}"
+  assert_output --partial "[Y/n]"
+  refute_output --partial "${BROWSERS_HINT}"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "install-playwright"
+}
+
+@test "declining the Playwright browsers says how to install them" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers 0 <<< "n"
+  assert_success
+  assert_output --partial "${BROWSERS_HINT}"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "auto and testing modes only say how to install the Playwright browsers" {
+  playwright_project
+
+  local modes
+  for modes in "1 0" "0 1"; do
+    # shellcheck disable=SC2086
+    run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers $modes
+    assert_success
+    assert_output "${BROWSERS_HINT}"
+
+    run cat "${DDEV_CALLS_LOG}"
+    assert_output ""
+  done
+}
+
+@test "the Playwright browsers are not suggested when Playwright is not selected" {
+  playwright_project
+
+  run_playwright_step NONE suggest_playwright_browsers 0
+  assert_success
+  assert_output ""
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+# Runs drupal_install in auto mode with a ddev stub that logs calls.
+#
+# Arguments are passed to parse_arguments.
+run_drupal_install() {
+  playwright_project
+
+  # shellcheck disable=SC2016
+  run bash -c '
+    set -e
+    source "${INCLUDES_DIR}/create_project"
+    parse_arguments --auto "$@"
+    drupal_install
+  ' _ "$@"
+}
+
+@test "drupal_install sets the login form as home page on Standard" {
+  run_drupal_install --profile standard
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "drush -y si standard
+drush -y config:set system.site page.front /user/login
+drush cr"
+}
+
+@test "drupal_install keeps the home page of other profiles" {
+  local profile
+  for profile in minimal demo_umami; do
+    run_drupal_install --profile "$profile"
+    assert_success
+
+    run cat "${DDEV_CALLS_LOG}"
+    assert_output "drush -y si ${profile}
+drush cr"
+  done
+}
+
+@test "drupal_install sets no home page when Drupal is not installed" {
+  run_drupal_install --install --profile standard
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}

@@ -27,6 +27,7 @@ declare SETUP_GIT_REPO
 declare INSTALL_DRUPAL
 declare INSTALL_PROFILE
 declare INSTALL_ARTISAN_SUBTHEME
+declare PLAYWRIGHT_SELECTED
 
 
 # Exit with an error if an option that needs a value did not get one.
@@ -127,6 +128,7 @@ create_project() {
   ddev_start
   composer_install
   drupal_install
+  playwright_setup
   behat_setup
   backstopjs_setup
   grumphp_setup
@@ -317,6 +319,9 @@ aljibe_extensions_setup() {
     if [ "${result[i]}" == "true" ]; then
       echo "Installing $current"
       ddev add-on get "$current"
+      if [ "$current" == "Lullabot/ddev-playwright" ]; then
+        PLAYWRIGHT_SELECTED=1
+      fi
     else
       local repository_name addon_name
       repository_name=$(basename "$current")
@@ -418,8 +423,56 @@ drupal_install() {
 
     echo "Installing profile $INSTALL_PROFILE"
     ddev drush -y si "$INSTALL_PROFILE"
+    # Give Standard the login form as home page, which anonymous users can open.
+    #
+    # Since Drupal 11.5 its home page is /admin/welcome (https://www.drupal.org/i/3590882), which
+    # answers them 403 and fails the Playwright local tests. Minimal and core's Standard recipe
+    # already use /user/login.
+    if [ "$INSTALL_PROFILE" == "standard" ]; then
+      ddev drush -y config:set system.site page.front /user/login
+    fi
     ddev drush cr
   fi
+}
+
+# Setup Playwright, if selected.
+#
+# Lets the tests run without 'ddev setup'. Older Aljibe versions lack the
+# command, so it is skipped there.
+playwright_setup() {
+  if [ "$PLAYWRIGHT_SELECTED" != "1" ]; then
+    return
+  fi
+
+  if [ ! -f "${DDEV_APPROOT}/.ddev/commands/host/configure-playwright" ]; then
+    echo "Skipping the Playwright settings: this Aljibe version has no 'ddev configure-playwright' command. Update Aljibe and run it."
+    return
+  fi
+
+  ddev configure-playwright
+}
+
+# Offer to install the Playwright browsers, if Playwright was selected.
+#
+# It rebuilds the web image and restarts DDEV, so it must run after the rest of
+# the setup. Not asked in auto or testing mode.
+suggest_playwright_browsers() {
+  if [ "$PLAYWRIGHT_SELECTED" != "1" ]; then
+    return
+  fi
+
+  if [ "$AUTO" == "0" ] && [ "$TESTING_MODE" != "1" ]; then
+    local answer
+    display_yesno_question "Do you want to install the Playwright browsers now? It rebuilds the web image and restarts DDEV."
+    read -r answer
+
+    if ! answer_is_no "$answer"; then
+      ddev install-playwright
+      return
+    fi
+  fi
+
+  echo "To run the Playwright tests, install the browsers with: ddev install-playwright"
 }
 
 # Create behat directories

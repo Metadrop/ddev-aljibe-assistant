@@ -35,3 +35,5 @@ elif [ "$INSTALL_DRUPAL" == "1" ]; then
   echo -e "\e[31mError: Drupal was expected to be installed but it does not bootstrap.\e[0m" >&2
   exit 1
 fi
+
+suggest_playwright_browsers
