@@ -444,6 +444,29 @@ playwright_setup() {
   ddev configure-playwright
 }
 
+# Offer to install the Playwright browsers, if Playwright was selected.
+#
+# It rebuilds the web image and restarts DDEV, so it must run after the rest of
+# the setup. Not asked in auto or testing mode.
+suggest_playwright_browsers() {
+  if [ "$PLAYWRIGHT_SELECTED" != "1" ]; then
+    return
+  fi
+
+  if [ "$AUTO" == "0" ] && [ "$TESTING_MODE" != "1" ]; then
+    local answer
+    display_yesno_question "Do you want to install the Playwright browsers now? It rebuilds the web image and restarts DDEV."
+    read -r answer
+
+    if ! answer_is_no "$answer"; then
+      ddev install-playwright
+      return
+    fi
+  fi
+
+  echo "To run the Playwright tests, install the browsers with: ddev install-playwright"
+}
+
 # Create behat directories
 behat_setup() {
   local BEHAT_DIR="./web/sites/default/files/behat"

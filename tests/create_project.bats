@@ -345,6 +345,9 @@ playwright_project() {
 #
 # $1: --extensions value.
 # $2: step function.
+# $3: value of AUTO (default 1).
+# $4: value of TESTING_MODE (default 0).
+# Standard input is the answer to the step's question.
 run_playwright_step() {
   # shellcheck disable=SC2016
   run bash -c '
@@ -353,9 +356,14 @@ run_playwright_step() {
     PROVIDED_ALJIBE_EXTENSIONS="$1"
     aljibe_extensions_setup >/dev/null
     : > "${DDEV_CALLS_LOG}"
+    AUTO="$3"
+    TESTING_MODE="$4"
     "$2"
-  ' _ "$1" "$2"
+  ' _ "$1" "$2" "${3:-1}" "${4:-0}"
 }
+
+BROWSERS_HINT="To run the Playwright tests, install the browsers with: ddev install-playwright"
+BROWSERS_QUESTION="Do you want to install the Playwright browsers now? It rebuilds the web image and restarts DDEV."
 
 @test "playwright_setup configures Playwright when selected" {
   playwright_project
@@ -386,6 +394,56 @@ run_playwright_step() {
   run_playwright_step Lullabot/ddev-playwright playwright_setup
   assert_success
   assert_output --partial "has no 'ddev configure-playwright' command"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "the Playwright browsers are installed by default" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers 0 <<< ""
+  assert_success
+  assert_output --partial "${BROWSERS_QUESTION}"
+  assert_output --partial "[Y/n]"
+  refute_output --partial "${BROWSERS_HINT}"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "install-playwright"
+}
+
+@test "declining the Playwright browsers says how to install them" {
+  playwright_project
+
+  run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers 0 <<< "n"
+  assert_success
+  assert_output --partial "${BROWSERS_HINT}"
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output ""
+}
+
+@test "auto and testing modes only say how to install the Playwright browsers" {
+  playwright_project
+
+  local modes
+  for modes in "1 0" "0 1"; do
+    # shellcheck disable=SC2086
+    run_playwright_step Lullabot/ddev-playwright suggest_playwright_browsers $modes
+    assert_success
+    assert_output "${BROWSERS_HINT}"
+
+    run cat "${DDEV_CALLS_LOG}"
+    assert_output ""
+  done
+}
+
+@test "the Playwright browsers are not suggested when Playwright is not selected" {
+  playwright_project
+
+  run_playwright_step NONE suggest_playwright_browsers 0
+  assert_success
+  assert_output ""
 
   run cat "${DDEV_CALLS_LOG}"
   assert_output ""
