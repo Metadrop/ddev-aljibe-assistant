@@ -423,12 +423,14 @@ drupal_install() {
 
     echo "Installing profile $INSTALL_PROFILE"
     ddev drush -y si "$INSTALL_PROFILE"
-    # Use the login form as home page, which anonymous users can open.
+    # Give Standard the login form as home page, which anonymous users can open.
     #
-    # Standard's home page is /admin/welcome since Drupal 11.5 (https://www.drupal.org/i/3590882),
-    # which answers them 403 and fails the Playwright local tests. Minimal and core's Standard
-    # recipe already use /user/login.
-    ddev drush -y config:set system.site page.front /user/login
+    # Since Drupal 11.5 its home page is /admin/welcome (https://www.drupal.org/i/3590882), which
+    # answers them 403 and fails the Playwright local tests. Minimal and core's Standard recipe
+    # already use /user/login.
+    if [ "$INSTALL_PROFILE" == "standard" ]; then
+      ddev drush -y config:set system.site page.front /user/login
+    fi
     ddev drush cr
   fi
 }

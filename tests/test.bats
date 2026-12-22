@@ -266,10 +266,6 @@ check_drupal_version() {
 
   check_drupal_version 11
   check_git_is_initialised
-
-  # Every profile gets the login form as home page.
-  run ddev drush config:get system.site page.front --format=string
-  assert_output "/user/login"
 }
 
 

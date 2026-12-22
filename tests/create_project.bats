@@ -464,21 +464,30 @@ run_drupal_install() {
   ' _ "$@"
 }
 
-@test "drupal_install sets the login form as home page after installing any profile" {
+@test "drupal_install sets the login form as home page on Standard" {
+  run_drupal_install --profile standard
+  assert_success
+
+  run cat "${DDEV_CALLS_LOG}"
+  assert_output "drush -y si standard
+drush -y config:set system.site page.front /user/login
+drush cr"
+}
+
+@test "drupal_install keeps the home page of other profiles" {
   local profile
-  for profile in minimal standard demo_umami; do
+  for profile in minimal demo_umami; do
     run_drupal_install --profile "$profile"
     assert_success
 
     run cat "${DDEV_CALLS_LOG}"
     assert_output "drush -y si ${profile}
-drush -y config:set system.site page.front /user/login
 drush cr"
   done
 }
 
 @test "drupal_install sets no home page when Drupal is not installed" {
-  run_drupal_install --install
+  run_drupal_install --install --profile standard
   assert_success
 
   run cat "${DDEV_CALLS_LOG}"
